@@ -9,3 +9,44 @@ Apply changeset `worm-audit:13` from the rendered DDL (or your copy of it) befor
 Nothing to do. The qbit applies `help/qbit-worm-audit.yaml` at the end of `produce()`, filling only help slots the host has not set. No schema or seed changes: the settings row is still seeded by the database script (changeset `worm-audit:10`) and nothing else is seeded.
 
 `WormAuditSettings.seed(config)` is now `@Deprecated` for PostgreSQL hosts (the script seeds row 1). It still works and remains the way for memory and H2 hosts to create row 1. The settings reader falls back to the configured values while the row is absent.
+
+## Row dates on every table (unreleased)
+
+Every `worm_audit_*` table now has the standard QQQ fields `createDate` and `modifyDate` (columns `create_date`, `modify_date`): the time the database row was written. They are bookkeeping. Nothing that is hashed, chained, signed, checkpointed, exported or verified reads them, and neither does retention or the purge, which keep reading the audit record's own timestamp. The recorded times (`chained_at`, `created_at`, `sealed_at`, `started_at`, `finished_at`, `requested_at`) are unchanged and remain the evidence.
+
+**Apply changeset `worm-audit:14` before deploying the new jar.** The jar selects the two columns on every read of these tables: started against a database without them it stops at startup (`Cannot read WORM Audit Settings`) and writes nothing. The previous release keeps working once the columns exist (its inserts take both dates from the column default), so a rolling deployment is database first, then the jar.
+
+A host with its own migrations runs this as the owner of the tables (PostgreSQL 11 or later):
+
+```sql
+ALTER TABLE public.worm_audit_chain
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_chain_detail
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_checkpoint
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_export
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_verification
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_purge
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_settings
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now();
+UPDATE public.worm_audit_settings SET create_date = modify_date WHERE create_date > modify_date;
+```
+
+- **No row of a write-once table is updated, and no table is rewritten.** The six write-once tables refuse UPDATE even from their owner, so the migration does not need one. `now()` is not volatile, so PostgreSQL evaluates each default once and keeps it in the catalog; no row is touched and no row trigger fires. Every row that already exists shows the time of the migration in both columns. A host that also revokes UPDATE or locks the tables some other way needs nothing more, as long as the migration runs as the table owner.
+- **The only UPDATE is on the settings row**, which is editable and not guarded. Its row is older than `create_date`, so it takes its `modify_date` (never created after it was last modified). A host that guards that table too can leave the statement out; the row then shows the time of the migration.
+- **Locks.** Each `ALTER TABLE` holds its lock for an instant but waits for a running verification or export on that table, and appends queue behind it while it waits. Run it outside those jobs, or with a `lock_timeout` and a retry.
+- **Writers.** The application's inserts set both dates in the insert they already run, to one value. The coverage trigger, the purge function and a previous-release writer take both from the column default in their own insert. No function or trigger is replaced.
+- **Write-once tables:** `modify_date` equals `create_date` and never moves. Search indexing and other incremental readers should keep following the recorded times.
+- **Settings:** the field `modify_date` is renamed `modifyDate` (the column is still `modify_date`), and `createDate` is new. Core now stamps both; clients that read or filter the field by name use the new name. Core never writes a FIELD audit detail for these two fields, so a settings edit no longer adds a detail for its modify date.
+- **Table customizer.** The write-once tables carry a `PRE_INSERT_RECORD` customizer (`WriteOnceDates`) that gives a row one time for both dates. A host `tableMetaDataCustomizer` that sets its own pre-insert customizer on one of them replaces it; the dates are then still set, by core, as two clock readings.
+- **Memory and H2 hosts:** H2 hosts add the same two columns to the seven tables (one to the settings table); memory hosts do nothing.

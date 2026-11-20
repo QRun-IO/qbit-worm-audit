@@ -29,6 +29,7 @@ import com.kingsrook.qqq.backend.core.actions.customizers.TableCustomizers;
 import com.kingsrook.qqq.backend.core.model.metadata.audits.AuditLevel;
 import com.kingsrook.qqq.backend.core.model.metadata.audits.QAuditRules;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
+import com.kingsrook.qqq.backend.core.model.metadata.fields.DynamicDefaultValueBehavior;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.core.model.metadata.help.QHelpContent;
@@ -47,7 +48,9 @@ import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSTableBackendDe
 
 /*******************************************************************************
  ** Append-only sidecar tables. Snake-case fields map directly to DDL columns.
- ** Labels also supply the standard QQQ app navigation wording.
+ ** Labels also supply the standard QQQ app navigation wording. Every table also
+ ** has the standard createDate and modifyDate (columns create_date, modify_date):
+ ** the time the row was written, never part of a hash, signature or export.
  *******************************************************************************/
 public final class WormAuditTables
 {
@@ -58,6 +61,8 @@ public final class WormAuditTables
    public static final String VERIFICATION = "worm_audit_verification";
    public static final String PURGE = "worm_audit_purge";
    public static final String SETTINGS = "worm_audit_settings";
+   public static final String CREATE_DATE = "createDate";
+   public static final String MODIFY_DATE = "modifyDate";
    public static final List<String> ALL = List.of(CHAIN, CHAIN_DETAIL, CHECKPOINT, EXPORT, VERIFICATION, PURGE, SETTINGS);
    public static final List<String> NAV = List.of(VERIFICATION, EXPORT, CHECKPOINT, CHAIN, CHAIN_DETAIL, PURGE, SETTINGS);
 
@@ -135,7 +140,10 @@ public final class WormAuditTables
       }
       table.getField("audit_retention_years").withHelpContent(new QHelpContent("Used for the next eligible purge date. The database purge interval changes only through a reviewed migration."));
       table.withField(new QFieldMetaData("notes", QFieldType.TEXT).withLabel("Notes").withBackendName("notes"));
-      table.withField(new QFieldMetaData("modify_date", QFieldType.DATE_TIME).withLabel("Modified").withBackendName("modify_date").withIsEditable(false));
+      table.withField(new QFieldMetaData(CREATE_DATE, QFieldType.DATE_TIME).withLabel("Created").withBackendName("create_date").withIsEditable(false)
+         .withBehavior(DynamicDefaultValueBehavior.CREATE_DATE));
+      table.withField(new QFieldMetaData(MODIFY_DATE, QFieldType.DATE_TIME).withLabel("Modified").withBackendName("modify_date").withIsEditable(false)
+         .withBehavior(DynamicDefaultValueBehavior.MODIFY_DATE));
       table.withField(new QFieldMetaData("modified_by", QFieldType.STRING).withLabel("Modified by").withBackendName("modified_by").withIsEditable(false));
       table.withSection(new QFieldSection("retention", "Retention", new QIcon("lock"), Tier.T1,
          List.of("id", "audit_retention_years", "export_lock_mode", "export_retention_days")).withGridColumns(12));
@@ -144,7 +152,7 @@ public final class WormAuditTables
       table.withSection(new QFieldSection("schedules", "Schedules (after restart)", new QIcon("schedule"), Tier.T2,
          List.of("chain_interval_seconds", "export_cron", "verify_cron")).withGridColumns(12));
       table.withSection(new QFieldSection("changes", "Changes", new QIcon("edit_note"), Tier.T2,
-         List.of("notes", "modify_date", "modified_by")).withGridColumns(12));
+         List.of("notes", CREATE_DATE, MODIFY_DATE, "modified_by")).withGridColumns(12));
       return (table);
    }
 
@@ -158,7 +166,8 @@ public final class WormAuditTables
          .withBackendName(config.getBackendName()).withBackendDetails(new RDBMSTableBackendDetails().withTableName(name))
          .withPrimaryKeyField("id").withRecordLabelFields("id").withRecordLabelFormat(label + " #%s")
          .withAuditRules(new QAuditRules().withAuditLevel(AuditLevel.NONE))
-         .withPermissionRules(new QPermissionRules().withLevel(PermissionLevel.READ_INSERT_EDIT_DELETE_PERMISSIONS).withPermissionBaseName(name));
+         .withPermissionRules(new QPermissionRules().withLevel(PermissionLevel.READ_INSERT_EDIT_DELETE_PERMISSIONS).withPermissionBaseName(name))
+         .withCustomizer(TableCustomizers.PRE_INSERT_RECORD, new QCodeReference(WriteOnceDates.class));
       for(String spec : fields.split(" "))
       {
          String[] parts = spec.split(":");
@@ -171,6 +180,7 @@ public final class WormAuditTables
          };
          table.withField(new QFieldMetaData(parts[0], type).withBackendName(parts[0]).withLabel(fieldLabel(parts[0])));
       }
+      rowDates(table, name);
       for(String reference : List.of("from_link_id", "to_link_id", "first_break_link_id", "anchor_link_id", "chain_id"))
       {
          if(table.getFields().containsKey(reference))
@@ -218,7 +228,7 @@ public final class WormAuditTables
          table.withSection(new QFieldSection("scope", "Scope", new QIcon("link"), Tier.T2,
             List.of("kind", "trigger", "from_link_id", "to_link_id", "links_checked", "export_id")).withGridColumns(12));
          table.withSection(new QFieldSection("run", "Run", new QIcon("schedule"), Tier.T2,
-            List.of("started_at", "finished_at", "run_by")).withGridColumns(12));
+            List.of("started_at", "finished_at", "run_by", CREATE_DATE, MODIFY_DATE)).withGridColumns(12));
       }
       else
       {
@@ -231,6 +241,32 @@ public final class WormAuditTables
             .withWidgetName(name + "_links").withGridColumns(12));
       }
       return (table);
+   }
+
+
+   /*******************************************************************************
+    ** Standard row dates of a write-once table: when the database row was written,
+    ** set once and equal. They are bookkeeping only. The recorded times (named in
+    ** the help) stay the evidence; no hash, signature or export reads these two.
+    *******************************************************************************/
+   private static void rowDates(QTableMetaData table, String name)
+   {
+      String recorded = switch(name)
+      {
+         case CHAIN -> "The hashed time is the audit record's own timestamp; Chained is when the link was appended.";
+         case CHAIN_DETAIL -> "The hashed time is the audit record's own timestamp.";
+         case CHECKPOINT -> "Created is the signing time recorded with the checkpoint and sealed with it.";
+         case EXPORT -> "Sealed is the recorded sealing time, also written in the manifest.";
+         case VERIFICATION -> "Started and Finished are the run's own recorded times.";
+         default -> "Requested is the purge's own recorded time.";
+      };
+      table.withField(new QFieldMetaData(CREATE_DATE, QFieldType.DATE_TIME).withBackendName("create_date").withLabel("Row created").withIsEditable(false)
+         .withBehavior(DynamicDefaultValueBehavior.CREATE_DATE)
+         .withHelpContent(new QHelpContent("When the database row was written; a row older than this column shows when the column was added."
+            + " Not part of the chain, a signature or an export. " + recorded)));
+      table.withField(new QFieldMetaData(MODIFY_DATE, QFieldType.DATE_TIME).withBackendName("modify_date").withLabel("Row modified").withIsEditable(false)
+         .withBehavior(DynamicDefaultValueBehavior.MODIFY_DATE)
+         .withHelpContent(new QHelpContent("Always equal to Row created: a row of this table is written once and never changed.")));
    }
 
 
