@@ -63,6 +63,15 @@ public final class WormAuditTables
    public static final String SETTINGS = "worm_audit_settings";
    public static final String CREATE_DATE = "createDate";
    public static final String MODIFY_DATE = "modifyDate";
+
+   /*******************************************************************************
+    ** Core's explicit opt-out of optimistic record versions. Without it, enrichment
+    ** makes a MODIFY_DATE field the record version and clients send the modify date
+    ** they read back as the expected version. Core binds that value as a UTC wall
+    ** clock, which the timestamptz column reads in the session zone, so outside UTC
+    ** every versioned edit of the settings row was refused as a conflict.
+    *******************************************************************************/
+   public static final String NO_RECORD_VERSION = "";
    public static final List<String> ALL = List.of(CHAIN, CHAIN_DETAIL, CHECKPOINT, EXPORT, VERIFICATION, PURGE, SETTINGS);
    public static final List<String> NAV = List.of(VERIFICATION, EXPORT, CHECKPOINT, CHAIN, CHAIN_DETAIL, PURGE, SETTINGS);
 
@@ -101,6 +110,7 @@ public final class WormAuditTables
       QTableMetaData table = new QTableMetaData().withName(SETTINGS).withLabel("WORM Audit Settings")
          .withBackendName(config.getBackendName()).withBackendDetails(new RDBMSTableBackendDetails().withTableName(SETTINGS))
          .withPrimaryKeyField("id").withRecordLabelFields("id").withRecordLabelFormat("WORM Audit Settings")
+         .withRecordVersionField(NO_RECORD_VERSION)
          .withAuditRules(new QAuditRules().withAuditLevel(AuditLevel.FIELD))
          .withPermissionRules(new QPermissionRules().withLevel(PermissionLevel.READ_INSERT_EDIT_DELETE_PERMISSIONS)
             .withPermissionBaseName(SETTINGS).withCustomPermissionChecker(new QCodeReference(SettingsPermissions.class)))

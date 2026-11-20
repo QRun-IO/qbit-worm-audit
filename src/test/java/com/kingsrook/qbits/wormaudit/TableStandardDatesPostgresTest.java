@@ -22,6 +22,7 @@ package com.kingsrook.qbits.wormaudit;
 
 
 import java.io.InputStream;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.Connection;
@@ -42,8 +43,13 @@ import com.kingsrook.qbits.wormaudit.processes.VerificationRuns;
 import com.kingsrook.qbits.wormaudit.verify.VerificationResult;
 import com.kingsrook.qbits.wormaudit.verify.WormAuditVerifier;
 import com.kingsrook.qqq.backend.core.actions.QBackendTransaction;
+import com.kingsrook.qqq.backend.core.actions.tables.QueryAction;
+import com.kingsrook.qqq.backend.core.actions.tables.UpdateAction;
 import com.kingsrook.qqq.backend.core.context.QContext;
+import com.kingsrook.qqq.backend.core.model.actions.tables.QInputSource;
+import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QueryInput;
+import com.kingsrook.qqq.backend.core.model.actions.tables.update.UpdateInput;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
@@ -52,6 +58,8 @@ import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSTableBackendDe
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -380,6 +388,50 @@ class TableStandardDatesPostgresTest
          {
             assertThat(inspect(storage, STORE.get(WormAuditTables.EXPORT, export.getValueLong("id")))).as("export " + export.getValueLong("id") + " verifies against the live rows").isEmpty();
          }
+      }
+   }
+
+
+
+   /*******************************************************************************
+    ** The settings row edited as a client edits it: with the modify date it read
+    ** as the expected version, and without one. Both are accepted whatever the
+    ** JVM's zone, createDate is kept and modifyDate moves. The table opts out of
+    ** record versions: core binds an expected version as a UTC wall clock, which
+    ** a timestamptz column reads in the session zone, so outside UTC a versioned
+    ** edit of this row was always a conflict.
+    *******************************************************************************/
+   @ParameterizedTest
+   @ValueSource(strings = { "UTC", "America/Chicago" })
+   void aSettingsEditIsAcceptedWithOrWithoutItsVersionInAnyZone(String zone) throws Exception
+   {
+      TimeZone original = TimeZone.getDefault();
+      try(var connection = owner())
+      {
+         sql(connection, script);
+         TimeZone.setDefault(TimeZone.getTimeZone(zone));
+         use(current);
+         WormAuditSettingsTest.editor();
+         assertThat(current.getTable(WormAuditTables.SETTINGS).getRecordVersionField()).as("the settings table opts out of record versions").isEmpty();
+         String created = text(connection, "SELECT create_date FROM worm_audit_settings");
+         for(String notes : List.of("with the version read from the seeded row", "with the version core wrote", "without a version"))
+         {
+            String modified = text(connection, "SELECT modify_date FROM worm_audit_settings");
+            QRecord read = new QueryAction().execute(new QueryInput(WormAuditTables.SETTINGS).withFilter(new QQueryFilter())).getRecords().getFirst();
+            UpdateInput input = new UpdateInput(WormAuditTables.SETTINGS).withRecord(new QRecord().withValue("id", "1").withValue("notes", notes)).withInputSource(QInputSource.USER);
+            if(!notes.startsWith("without"))
+            {
+               input.withExpectedVersions(Map.<Serializable, Serializable>of("1", read.getValueInstant(WormAuditTables.MODIFY_DATE).toString()));
+            }
+            assertThat(new UpdateAction().execute(input).getRecords().getFirst().getErrors()).as(zone + ": an edit " + notes + " is accepted").isEmpty();
+            assertThat(text(connection, "SELECT notes FROM worm_audit_settings")).isEqualTo(notes);
+            assertThat(text(connection, "SELECT create_date FROM worm_audit_settings")).as(zone + ": create_date is kept").isEqualTo(created);
+            assertThat(count(connection, "SELECT count(*) FROM worm_audit_settings WHERE modify_date > '" + modified + "'::timestamptz")).as(zone + ": modify_date moves").isEqualTo(1);
+         }
+      }
+      finally
+      {
+         TimeZone.setDefault(original);
       }
    }
 

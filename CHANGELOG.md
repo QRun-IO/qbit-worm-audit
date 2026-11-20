@@ -42,7 +42,7 @@ All notable changes are documented here, following [Keep a Changelog](https://ke
 
 ### Changed
 
-- `worm_audit_settings`: the field `modify_date` is now `modifyDate` (same column), stamped by its core behavior instead of the settings customizer, and the table has `createDate`. Core does not write FIELD audit details for these two fields.
+- `worm_audit_settings`: the field `modify_date` is now `modifyDate` (same column), stamped by its core behavior instead of the settings customizer, and the table has `createDate`. Core does not write FIELD audit details for these two fields. The table opts out of optimistic record versions (`withRecordVersionField("")`), which its new `MODIFY_DATE` field would otherwise switch on: core binds an expected version as a UTC wall clock into the `timestamptz` column, so outside UTC every versioned edit was refused as a conflict. Edits stay unconditional, as before.
 
 ### Deprecated
 
