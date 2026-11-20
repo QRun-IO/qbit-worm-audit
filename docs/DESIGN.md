@@ -285,6 +285,11 @@ All tables use the host's RDBMS backend, are append-only (section 4), are audite
 Search. ESB table events are on for `worm_audit_verification` and `worm_audit_export` (the
 events integrations care about); chain links are high-volume and publish none.
 
+Every table also has the standard `createDate` and `modifyDate` (columns `create_date`,
+`modify_date`, `worm-audit:14`): the time the database row was written, one value for both on a
+write-once table, never moved. They are bookkeeping, outside every hash, signature, checkpoint and
+export, and unread by retention and the purge; the times listed below are the recorded ones.
+
 - **`worm_audit_chain`** [Audit Chain Link]: `id` (contiguous), `kind` (AUDIT, LATE_DETAIL),
   `audit_id`, `detail_ids` (comma list, at most 250 per link), `prev_hash`, `link_hash`,
   `chained_at`. Unique `(audit_id) where kind = 'AUDIT'`.
