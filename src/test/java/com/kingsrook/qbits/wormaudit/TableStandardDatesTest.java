@@ -38,8 +38,10 @@ import com.kingsrook.qbits.wormaudit.model.WriteOnceDates;
 import com.kingsrook.qbits.wormaudit.processes.VerificationRuns;
 import com.kingsrook.qbits.wormaudit.verify.WormAuditVerifier;
 import com.kingsrook.qqq.backend.core.actions.customizers.TableCustomizers;
+import com.kingsrook.qqq.backend.core.actions.tables.UpdateAction;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.model.actions.tables.insert.InsertInput;
+import com.kingsrook.qqq.backend.core.model.actions.tables.update.UpdateInput;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.metadata.QBackendMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
@@ -295,6 +297,16 @@ class TableStandardDatesTest
       assertThat(edited.getValueInstant(WormAuditTables.CREATE_DATE)).as("an update leaves createDate").isEqualTo(created);
       assertThat(edited.getValueInstant(WormAuditTables.MODIFY_DATE)).as("an update moves modifyDate").isAfter(modified);
       assertThat(STORE.where("auditDetail", "fieldName", "notes")).as("the edit is still audited").hasSize(1);
+
+      //////////////////////////////////////////////////////////////////////////////
+      // the modify date is not a record version here: an edit that carries one  //
+      // is an ordinary edit (TableStandardDatesPostgresTest says why)           //
+      //////////////////////////////////////////////////////////////////////////////
+      assertThat(QContext.getQInstance().getTable(WormAuditTables.SETTINGS).getRecordVersionField()).as("the settings table opts out of record versions").isEmpty();
+      var versioned = new UpdateInput(WormAuditTables.SETTINGS).withRecord(new QRecord().withValue("id", 1).withValue("notes", "edited again"));
+      versioned.withExpectedVersions(Map.of(1, RECORDED.toString()));
+      assertThat(new UpdateAction().execute(versioned).getRecords().getFirst().getErrors()).isEmpty();
+      assertThat(STORE.get(WormAuditTables.SETTINGS, 1).getValueString("notes")).isEqualTo("edited again");
    }
 
 
