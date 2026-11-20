@@ -21,7 +21,6 @@
 package com.kingsrook.qbits.wormaudit.model;
 
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import com.kingsrook.qbits.wormaudit.WormAuditSettings;
@@ -93,7 +92,8 @@ public class SettingsCustomizer implements TableCustomizerInterface
 
 
    /*******************************************************************************
-    ** Stamp the editor and time on every valid write; core writes FIELD audits.
+    ** Stamp the editor on every valid write; core stamps createDate and modifyDate
+    ** (their field behaviors) and writes FIELD audits.
     *******************************************************************************/
    private List<QRecord> validate(List<QRecord> records) throws QException
    {
@@ -107,7 +107,6 @@ public class SettingsCustomizer implements TableCustomizerInterface
          {
             throw (new QUserFacingException(e.getMessage()));
          }
-         row.setValue("modify_date", Instant.now());
          row.setValue("modified_by", QContext.getQSession() == null || QContext.getQSession().getUser() == null
             ? "system" : QContext.getQSession().getUser().getIdReference());
       }

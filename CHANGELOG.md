@@ -16,6 +16,7 @@ All notable changes are documented here, following [Keep a Changelog](https://ke
 
 ### Added
 
+- Standard row dates on every table (`worm-audit:14`): `createDate` and `modifyDate` (columns `create_date`, `modify_date`), read-only, with the core date behaviors. On the six write-once tables they are one row time, set in the insert that writes the row and never moved, and are outside every hash, signature, checkpoint, export and verification; retention and the purge keep reading the audit timestamp. The migration adds the columns `NOT NULL DEFAULT now()`: no table rewrite and no row update (the write-once guards stay on), existing rows show the time of the migration, and the previous release keeps appending while it runs. `TableStandardDatesTest` and `TableStandardDatesPostgresTest` pin the two fields on every declared table, each writer, and a chain and sealed export carried through the migration unchanged. Apply the changeset before the jar: see `UPGRADE.md`.
 - Foreign keys (`worm-audit:11-12`), `ON DELETE RESTRICT` only: chain link -> core audit header, sealed export -> its first and last checkpoints, export verification -> its export, with their indexes. Link references (ranges, break link, purge anchor) stay unconstrained because the retention purge deletes the links they outlive. Pre-existing orphans are copied to `qqq_fk_quarantine` (`KEPT`), never modified, and leave that constraint `NOT VALID`. Re-apply the rendered DDL (idempotent).
 - Guided empty states: `help/qbit-worm-audit.yaml` (QQQ help-bundle format) gives the app and all six tables a summary and a "How rows get created" section, applied by the `WormAuditHelp` stand-in (`STAND-IN(core=QRun-IO/qqq#1198, removeBy=4.1.0-RC.7)`) without replacing host help. `WormAuditTablesGuardrailTest` pins runtime use, seeding or a documented reason, and help for every table; `WormAuditSettingsSeedTest` runs the script's settings seed on H2.
 - RC.2 settings: editable, FIELD-audited singleton with insert-only defaults, validation, separate edit permission and a 30-second effective-settings cache. Schedules load at startup.
@@ -38,6 +39,10 @@ All notable changes are documented here, following [Keep a Changelog](https://ke
 ### Fixed
 
 - Keep runtime signing/trust objects and storage suppliers out of serialized metadata so signed-chain record child lists render successfully.
+
+### Changed
+
+- `worm_audit_settings`: the field `modify_date` is now `modifyDate` (same column), stamped by its core behavior instead of the settings customizer, and the table has `createDate`. Core does not write FIELD audit details for these two fields. The table opts out of optimistic record versions (`withRecordVersionField("")`), which its new `MODIFY_DATE` field would otherwise switch on: core binds an expected version as a UTC wall clock into the `timestamptz` column, so outside UTC every versioned edit was refused as a conflict. Edits stay unconditional, as before.
 
 ### Deprecated
 

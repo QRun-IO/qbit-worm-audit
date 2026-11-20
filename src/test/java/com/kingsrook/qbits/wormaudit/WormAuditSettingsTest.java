@@ -228,7 +228,7 @@ class WormAuditSettingsTest
       update("export_lock_mode", "COMPLIANCE");
       assertThat(STORE.all("audit")).hasSize(1);
       assertThat(STORE.where("auditDetail", "fieldName", "export_lock_mode")).hasSize(1);
-      assertThat(STORE.get(TABLE, 1).getValueInstant("modify_date")).isNotNull();
+      assertThat(STORE.get(TABLE, 1).getValueInstant("modifyDate")).isNotNull();
       assertThat(STORE.get(TABLE, 1).getValueString("modified_by")).isEqualTo("system");
       new WormAuditChainer(config).chainOnce(Instant.now().plusSeconds(1));
       assertThat(STORE.all(WormAuditTables.CHAIN)).hasSize(1);
