@@ -554,3 +554,29 @@ BEGIN
    END IF;
 END;
 $$;
+
+-- changeset worm-audit:14
+-- comment: Standard create_date and modify_date on every worm_audit table: when the database row was written. They are bookkeeping, outside every hash, signature, checkpoint and export, and no trigger, purge or retention rule reads them (those keep reading the audit timestamp). A write-once table cannot be updated, even by its owner, so nothing here updates one: each column is added NOT NULL DEFAULT now(). now() is not volatile, so PostgreSQL 11 or later stores the value once in the catalog (no table rewrite, no scan, no row trigger) and every existing row shows the time of this migration in both columns. The recorded times (chained_at, created_at, sealed_at, started_at, finished_at, requested_at) are unchanged and remain the evidence. Later rows get both columns in the INSERT that already writes them: from the application, or from the default for the coverage trigger, the purge function and a previous-release writer still running during a rolling deploy.
+ALTER TABLE public.worm_audit_chain
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_chain_detail
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_checkpoint
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_export
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_verification
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.worm_audit_purge
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now(),
+   ADD COLUMN IF NOT EXISTS modify_date timestamptz NOT NULL DEFAULT now();
+-- The settings singleton is editable and already has modify_date. Its row is older than create_date:
+-- give it the nearest time it has, so that it was never created after it was last modified.
+ALTER TABLE public.worm_audit_settings
+   ADD COLUMN IF NOT EXISTS create_date timestamptz NOT NULL DEFAULT now();
+UPDATE public.worm_audit_settings SET create_date = modify_date WHERE create_date > modify_date;

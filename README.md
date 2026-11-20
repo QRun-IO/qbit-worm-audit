@@ -77,7 +77,7 @@ Never store the private key in a database row or checked-in configuration.
 Open **WORM Audit → Settings**, record **1** (`worm_audit_settings`, labelled WORM Audit Settings).
 This is a standard editable QQQ table. New records and deletion are disabled; a pre-insert
 check and database constraint require ID 1. Every edit uses core FIELD-level auditing, so
-the change enters the audit chain. `modify_date` and `modified_by` are stamped by the server.
+the change enters the audit chain. `createDate`, `modifyDate` and `modified_by` are stamped by the server.
 Keep notes free of sensitive data; notes are audited too.
 
 ### Starter defaults and empty screens
@@ -99,7 +99,7 @@ Every table, and the app, ships help (`help/qbit-worm-audit.yaml`, the QQQ help-
 | `export_cron` | `0 0 2 * * ?` | Quartz cron, UTC; **takes effect after restart** |
 | `verify_cron` | `0 0 3 * * ?` | Quartz cron, UTC; **takes effect after restart** |
 | `notes` | Empty | Administrative notes |
-| `modify_date`, `modified_by` | Server supplied | Last edit time and user |
+| `createDate`, `modifyDate`, `modified_by` | Server supplied | Row creation time, last edit time and user |
 
 Config values supply defaults for missing rows or null fields; a missing settings table also
 falls back to config. Other database failures fail closed. `exportLockMode` and
@@ -212,7 +212,8 @@ String migration = WormAuditDdl.postgres(config);
 5. Configure ESB publications on verification/export in the table customizer. Register all five
    tables in the host Quick Search config with `SearchableTableConfig` / `SearchableFieldConfig`.
    Index identifiers and status fields; set basepull timestamps to `chained_at`, `created_at`,
-   `sealed_at`, `finished_at`, and `requested_at` respectively (these tables have no `modifyDate`).
+   `sealed_at`, `finished_at`, and `requested_at` respectively (on these write-once tables `modifyDate`
+   equals `createDate`, the time the row was written, and never moves).
 
 The RC.6 assistant deny API is registered reflectively when present; absence in RC.5 is a no-op.
 The qbit declares `wormaudit.chain.break` (CRITICAL), `wormaudit.export.failed` (ERROR),
