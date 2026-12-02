@@ -24,6 +24,7 @@ package com.kingsrook.qbits.wormaudit;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -232,7 +233,7 @@ class TableStandardDatesTest
       init(config);
       audit(1);
       detail(1, 1);
-      Instant before = Instant.now();
+      Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS); // stored dates are microsecond-precision
       assertThat(new WormAuditChainer(config).chainOnce(RECORDED).links()).isEqualTo(1);
       var export = new SealedExporter(config, new SealedExportTest.MemorySealedStore()).run("USER", SEALED);
       assertThat(export.failed()).as(export.message()).isFalse();
