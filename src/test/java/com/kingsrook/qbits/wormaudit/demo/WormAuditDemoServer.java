@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -43,6 +48,7 @@ import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
 import com.kingsrook.qqq.backend.core.instances.AbstractQQQApplication;
 import com.kingsrook.qqq.backend.core.instances.QInstanceValidator;
+import com.kingsrook.qqq.backend.core.logging.QLogger;
 import com.kingsrook.qqq.backend.core.model.actions.audits.AuditSingleInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.delete.DeleteInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.insert.InsertInput;
@@ -79,6 +85,8 @@ import com.kingsrook.qqq.middleware.javalin.QApplicationJavalinServer;
  *******************************************************************************/
 public class WormAuditDemoServer extends AbstractQQQApplication
 {
+   private static final QLogger LOG = QLogger.getLogger(WormAuditDemoServer.class);
+
    private static Clock clock = Clock.systemUTC();
    private final MemorySealedStore storage = new MemorySealedStore();
    private WormAuditQBitConfig config;
@@ -282,6 +290,6 @@ public class WormAuditDemoServer extends AbstractQQQApplication
             return (instance);
          }
       }).withPort(port).withServeFrontendNext(true).start();
-      System.out.println("WORM Audit demo on http://localhost:" + port + "/app/worm_audit");
+      LOG.info("WORM Audit demo on http://localhost:" + port + "/app/worm_audit");
    }
 }

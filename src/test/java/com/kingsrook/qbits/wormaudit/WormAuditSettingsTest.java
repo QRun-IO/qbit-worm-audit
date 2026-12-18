@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -30,27 +35,31 @@ import java.util.Set;
 import com.kingsrook.qbits.wormaudit.app.WormAuditHomeData;
 import com.kingsrook.qbits.wormaudit.app.WormAuditHomeView;
 import com.kingsrook.qbits.wormaudit.chain.WormAuditChainer;
-import com.kingsrook.qbits.wormaudit.export.SealedExporter;
 import com.kingsrook.qbits.wormaudit.export.SealedExportVerifier;
+import com.kingsrook.qbits.wormaudit.export.SealedExporter;
 import com.kingsrook.qbits.wormaudit.model.SettingsCustomizer;
 import com.kingsrook.qbits.wormaudit.model.WormAuditTables;
-import com.kingsrook.qbits.wormaudit.processes.WormAuditProcesses;
 import com.kingsrook.qbits.wormaudit.processes.ExportProcesses;
+import com.kingsrook.qbits.wormaudit.processes.WormAuditProcesses;
 import com.kingsrook.qbits.wormaudit.verify.WormAuditVerifier;
+import com.kingsrook.qqq.backend.core.actions.tables.DeleteAction;
 import com.kingsrook.qqq.backend.core.actions.tables.InsertAction;
 import com.kingsrook.qqq.backend.core.actions.tables.UpdateAction;
-import com.kingsrook.qqq.backend.core.actions.tables.DeleteAction;
 import com.kingsrook.qqq.backend.core.context.QContext;
+import com.kingsrook.qqq.backend.core.model.actions.tables.delete.DeleteInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.insert.InsertInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.update.UpdateInput;
-import com.kingsrook.qqq.backend.core.model.actions.tables.delete.DeleteInput;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.metadata.audits.AuditLevel;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.Capability;
 import com.kingsrook.qqq.backend.core.model.session.QSession;
 import org.junit.jupiter.api.Test;
-import static com.kingsrook.qbits.wormaudit.WormAuditTestSupport.*;
-import static org.assertj.core.api.Assertions.*;
+import static com.kingsrook.qbits.wormaudit.WormAuditTestSupport.OLD;
+import static com.kingsrook.qbits.wormaudit.WormAuditTestSupport.STORE;
+import static com.kingsrook.qbits.wormaudit.WormAuditTestSupport.audit;
+import static com.kingsrook.qbits.wormaudit.WormAuditTestSupport.init;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 
 /*******************************************************************************
@@ -69,6 +78,7 @@ class WormAuditSettingsTest
       /*******************************************************************************
        ** Verify get zone.
        *******************************************************************************/
+
       public ZoneId getZone()
       {
          return (ZoneOffset.UTC);
@@ -76,6 +86,7 @@ class WormAuditSettingsTest
       /*******************************************************************************
        ** Verify with zone.
        *******************************************************************************/
+
       public Clock withZone(ZoneId zone)
       {
          return (this);
@@ -83,6 +94,7 @@ class WormAuditSettingsTest
       /*******************************************************************************
        ** Verify instant.
        *******************************************************************************/
+
       public Instant instant()
       {
          return (now);

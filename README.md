@@ -1,12 +1,14 @@
 # QBit WORM Audit
 
+> Local candidate `0.1.0-RC.10` uses Java 21, QQQ `4.3.0-RC.1`, QBit parent `3.0.0-RC.1` and Object Storage `0.2.0-RC.2`. Stage these artifacts locally. The pinned Gitea workflow runs verification with publication disabled.
+
 Phases (a)–(c) provide PostgreSQL append-only enforcement, an asynchronous audit hash chain,
 Ed25519 checkpoints, live and sealed-export verification actions, and daily jobs with core QAlerts signals.
 It hashes exactly the audit values core stored; it does not read application records or
-secured-data keys. Sealed JSONL exports use qbit-object-storage 0.1.0-RC.2 and configurable
+secured-data keys. Sealed JSONL exports use qbit-object-storage 0.2.0-RC.2 and configurable
 Object Lock (GOVERNANCE for 30 days by default). The WORM Audit app home summarizes chain health, exports, retention and setup.
 
-Requires Java 21, Maven wrapper 3.9.11 and QQQ 4.1.0-RC.5. PostgreSQL provides enforcement;
+Requires Java 21, Maven wrapper 3.9.11 and QQQ 4.3.0-RC.1. PostgreSQL provides enforcement;
 memory/H2 support tamper-evidence tests without database enforcement.
 
 ## Tables and permissions
@@ -183,7 +185,7 @@ The final settling count naturally ages into the backlog while the demo is open.
 
 ## Adopting in another app
 
-Add `com.kingsrook.qbits:qbit-worm-audit:0.1.0-SNAPSHOT`. Define the host's core audit tables
+Add `com.kingsrook.qbits:qbit-worm-audit:0.1.0-RC.10`. Define the host's core audit tables
 with `AuditsMetaDataProvider` first, then install the qbit:
 
 ```java
@@ -325,11 +327,10 @@ Verification compares every current HEAD version to the catalog and reports an E
 any overwrite, even when the replacement bytes are identical. It then reads the recorded
 sealed versions, so retained evidence remains verifiable after an overwrite; the overall
 verification still fails because the overwrite is a break. Missing catalog versions fail
-closed. RC.2's `StorageBucket.get` has no version parameter, so the adapter uses the public
-`ObjectStorageRuntime.connection(...).client()` accessor for an explicit S3 version GET,
-reusing its connection, key normalization and rate limiter and checking the response version.
-No object-storage change is required; this adapter depends on RC.2's public internal runtime
-accessors. The storage credentials need `s3:GetObjectVersion` in addition to the existing
+closed. The system adapter uses `StorageBucket.getVersion(key, versionId)` to read
+the exact version. Object Storage normalizes the key, applies its connection rate limit
+and verifies the response version before returning a stream.
+The storage credentials need `s3:GetObjectVersion` in addition to the existing
 upload, HEAD and listing permissions.
 
 ## Build and acceptance
@@ -400,3 +401,12 @@ Full verification retains at most 1,000 exact break diagnostics and 100 warnings
 while persisting the total break count. SQL completeness counts all offenders
 and reports the first 100 header ids and first 100 detail ids. This keeps a badly
 corrupted chain from exhausting verifier memory.
+
+## Build, install and use the QQQ 4.3 candidate
+
+Use Java 21. Make sure Maven can resolve QQQ 4.3.0-RC.1, qbit-build-parent 3.0.0-RC.1 and any required sibling QBits.
+Run `bash ./mvnw -B install` from the repository root to test and install the candidate locally.
+Add `com.kingsrook.qbits:qbit-worm-audit:0.1.0-RC.10` to a test application. The entry point is `com.kingsrook.qbits.wormaudit.WormAuditQBitProducer`.
+
+The release target is the Product tier of KofTwentyTwo standards 1.2.1. Certification is pending.
+See [contribution guidelines](CONTRIBUTING.md) and [security reporting and support](SECURITY.md).

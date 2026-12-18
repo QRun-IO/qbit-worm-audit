@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -49,21 +54,21 @@ class CanonicalAndCryptoTest
    void jcsOrderingEscapingAndInvalidTypes()
    {
       var value = new LinkedHashMap<String, Object>();
-      value.put("\u20ac", "Euro");
-      value.put("\ud83d\ude00", "Emoji");
-      value.put("\ufb33", "Hebrew");
+      value.put("€", "Euro");
+      value.put("😀", "Emoji");
+      value.put("דּ", "Hebrew");
       value.put("a", null);
       String result = Jcs.string(value);
       assertThat(result)
             .isEqualTo(
-                  "{\"a\":null,\"\u20ac\":\"Euro\",\"\ud83d\ude00\":\"Emoji\",\"\ufb33\":\"Hebrew\"}");
+                  "{\"a\":null,\"€\":\"Euro\",\"😀\":\"Emoji\",\"דּ\":\"Hebrew\"}");
       assertThat(Jcs.string("\"\\\b\f\n\r\t\u0001/é"))
             .isEqualTo("\"\\\"\\\\\\b\\f\\n\\r\\t\\u0001/é\"");
       assertThat(Jcs.string(List.of(Long.MIN_VALUE, Long.MAX_VALUE)))
             .isEqualTo("[-9223372036854775808,9223372036854775807]");
       assertThatThrownBy(() -> Jcs.string(1.5)).isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> Jcs.string("\ud800")).isInstanceOf(IllegalArgumentException.class);
-      assertThatThrownBy(() -> Jcs.string("\udc00")).isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> Jcs.string(String.valueOf(Character.MIN_LOW_SURROGATE))).isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> Jcs.string("\ud800x"))
             .isInstanceOf(IllegalArgumentException.class);
    }
@@ -116,7 +121,9 @@ class CanonicalAndCryptoTest
    {
       assertThat(Hashes.link(Hashes.GENESIS, "{}".getBytes(StandardCharsets.UTF_8)))
             .isEqualTo("72f1d7c888d85ce3159bd8bbf38f3046725d3d4d6cef2b9449d9fb4b58cf7a9c");
-      String a = "11".repeat(32), b = "22".repeat(32), c = "33".repeat(32);
+      String a = "11".repeat(32);
+      String b = "22".repeat(32);
+      String c = "33".repeat(32);
       assertThat(Hashes.merkle(List.of(a))).isEqualTo(a);
       assertThat(Hashes.merkle(List.of(a, b, c)))
             .isEqualTo("2470b93c7954a79f41c0106caeeeae350559c2af06bd9a9ab203b163951f64f7");

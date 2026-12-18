@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -34,12 +39,7 @@ import com.kingsrook.qbits.objectstorage.api.ObjectSummary;
 import com.kingsrook.qbits.objectstorage.api.Page;
 import com.kingsrook.qbits.objectstorage.api.PutRequest;
 import com.kingsrook.qbits.objectstorage.api.StorageBucket;
-import com.kingsrook.qbits.objectstorage.api.StorageKeys;
 import com.kingsrook.qbits.objectstorage.api.StoredObject;
-import com.kingsrook.qbits.objectstorage.config.BucketRole;
-import com.kingsrook.qbits.objectstorage.internal.ObjectStorageRuntime;
-import com.kingsrook.qbits.objectstorage.internal.SecretRefs;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 
 
 /*******************************************************************************
@@ -64,7 +64,7 @@ public class ObjectStorageSealedStore implements SealedStore
    @Override
    public boolean supportsLock()
    {
-      return (bucket.config().getRole() == BucketRole.BACKUP
+      return (bucket.isBackupBucket()
          && bucket.capability(Capability.OBJECT_LOCK) == CapabilityStatus.SUPPORTED);
    }
 
@@ -104,8 +104,7 @@ public class ObjectStorageSealedStore implements SealedStore
 
 
    /*******************************************************************************
-    ** RC.2 has no version GET facade. Reuse its configured system connection,
-    ** key normalization and limiter; closing the stream closes the S3 response.
+    ** Read only the version recorded at sealing time. The caller owns the stream.
     *******************************************************************************/
    @Override
    public InputStream getVersion(String key, String versionId) throws IOException
@@ -114,18 +113,7 @@ public class ObjectStorageSealedStore implements SealedStore
       {
          throw (new IOException("Missing sealed object version"));
       }
-      var connection = ObjectStorageRuntime.connection(bucket.config().getConnection());
-      try(var ignored = connection.getRateLimiter().acquire())
-      {
-         var input = connection.client().getObject(GetObjectRequest.builder()
-            .bucket(SecretRefs.resolveSetting(bucket.config().getBucketName())).key(StorageKeys.normalize(key)).versionId(versionId).build());
-         if(!versionId.equals(input.response().versionId()))
-         {
-            input.close();
-            throw (new IOException("Storage returned a different object version"));
-         }
-         return (input);
-      }
+      return (bucket.getVersion(key, versionId));
    }
 
 

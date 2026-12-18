@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -120,13 +125,13 @@ class RdbmsTestSupport
          for(var field : table.getFields().values())
          {
             String type =
-                  switch(field.getType())
-                  {
-                     case INTEGER -> "integer";
-                     case LONG -> "bigint";
-                     case DATE_TIME -> "timestamp(6) with time zone";
-                     default -> "text";
-                  };
+               switch(field.getType())
+               {
+                  case INTEGER -> "integer";
+                  case LONG -> "bigint";
+                  case DATE_TIME -> "timestamp(6) with time zone";
+                  default -> "text";
+               };
             if(field.getName().equals(table.getPrimaryKeyField()))
             {
                type +=

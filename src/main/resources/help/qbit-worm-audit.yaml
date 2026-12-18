@@ -3,9 +3,8 @@ version: 1
 layer: QBIT
 # Help for the WORM Audit app and every worm_audit_* table, in the QQQ help-bundle
 # format (qqq#1198). Each table entry says what the table is for and how its rows
-# get created, so an empty table explains itself. WormAuditHelp applies it until
-# the core HelpBundles registry ships in a QQQ release
-# (STAND-IN(core=QRun-IO/qqq#1198, removeBy=4.1.0-RC.7)). Summaries stay under 120
+# get created, so an empty table explains itself. Core registers the bundle and the QBit supplies
+# inline help when a host has no help table. Summaries stay under 120
 # characters. Only the settings table is seeded (by the database script, see the
 # README); every other table is written by the qbit's jobs and starts empty.
 entries:

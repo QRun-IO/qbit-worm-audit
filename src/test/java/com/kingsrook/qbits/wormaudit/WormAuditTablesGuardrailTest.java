@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -33,6 +38,8 @@ import com.kingsrook.qbits.wormaudit.model.WormAuditHelp;
 import com.kingsrook.qbits.wormaudit.model.WormAuditTables;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
 import com.kingsrook.qqq.backend.core.model.metadata.help.QHelpContent;
+import com.kingsrook.qqq.backend.core.model.metadata.help.bundles.HelpBundleEntry;
+import com.kingsrook.qqq.backend.core.model.metadata.help.bundles.HelpBundles;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -133,6 +140,28 @@ class WormAuditTablesGuardrailTest
          String key = entry.getKey();
          assertThat(key.startsWith("app:") || WormAuditTables.ALL.contains(key.substring(6, key.indexOf(';')))).as("help names only real tables: " + key).isTrue();
       }
+   }
+
+
+
+   /*******************************************************************************
+    ** Core must see only the configured app and still provide help for table-only hosts.
+    *******************************************************************************/
+   @Test
+   void registersConfiguredHelpOnce() throws Exception
+   {
+      var config = new WormAuditQBitConfig().withAppName("custom_audit");
+      QInstance instance = WormAuditTestSupport.init(config);
+      WormAuditHelp.apply(instance, config);
+      var bundles = HelpBundles.of(instance).getBundles();
+      assertThat(bundles).hasSize(1);
+      assertThat(bundles.getFirst().getEntries()).extracting(HelpBundleEntry::getKey)
+         .contains("app:custom_audit;slot:help").doesNotContain("app:worm_audit;slot:help");
+      assertThat(instance.getApp("custom_audit").getHelpContent()).containsKey(WormAuditHelp.SLOT);
+
+      QInstance tables = WormAuditTestSupport.init(new WormAuditQBitConfig().withIncludeApp(false));
+      assertThat(HelpBundles.of(tables).getBundles().getFirst().getEntries())
+         .extracting(HelpBundleEntry::getKey).isNotEmpty().allMatch(key -> key.startsWith("table:"));
    }
 
 

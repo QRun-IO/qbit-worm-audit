@@ -29,7 +29,7 @@ Package: `com.kingsrook.qbits.wormaudit`. Entry point: `WormAuditQBitProducer im
 
 PostgreSQL uses a transaction advisory lock; other backends require a single writer JVM.
 Use `./mvnw.cmd -o verify` offline. PostgreSQL tests skip without Docker locally, but fail whenever `CI` is set.
-Core RC.5 has no assistant deny API (reflective registration). Alert types use the
+Alert types use the
 `wormaudit.*` namespace and are declared through core alert-type metadata.
 
 ## Invariants and naming
@@ -40,12 +40,12 @@ Core RC.5 has no assistant deny API (reflective registration). Alert types use t
 
 ## Code style
 
-3-space indent, next-line braces, `return (x);`, flower-box Javadoc on classes and methods, fluent `withX()` setters. Follow `checkstyle/` and `CODE_STYLE.md`.
+3-space indent, next-line braces, `return (x);`, flower-box Javadoc on classes and methods, fluent `withX()` setters. The shared parent enforces Checkstyle.
 
 ## Dependencies
 
-Parent: `com.kingsrook:qbit-build-parent:2.0.0`. QQQ BOM: `4.1.0-RC.5` (default-active `qqq-snapshot` profile).
+The shared parent `com.kingsrook:qbit-build-parent:3.0.0-RC.1` supplies QQQ `4.3.0-RC.1` and Checkstyle. Use the staged Object Storage `0.2.0-RC.2` API.
 
-## Release flow
+## Local verification
 
-CircleCI uses `kingsrook/qqq-orb@0.6.8`: develop publishes SNAPSHOTs, release/* publishes RCs, and only `vX.Y.Z` GA tags publish releases. Hotfix branches run tests only; never push `hotfix/*` or `release/*` by hand. RC automation uses workflow_dispatch or a merged develop PR labelled `release:rc`. Feature branches start from develop and return by PR. Never publish manually.
+Use the Maven wrapper on Java 21. The pinned Gitea workflow verifies the candidate with publication disabled. Start feature branches from develop and return by pull request. Never push `hotfix/*` or `release/*` branches by hand. Never publish manually.

@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -150,6 +155,9 @@ class SealedExportTest
    }
 
 
+   /***************************************************************************
+    ** Create a sealed export and return its stored metadata.
+    **************************************************************************/
    QRecord seal() throws Exception
    {
       new WormAuditChainer(config).chainOnce(NOW);
@@ -160,12 +168,18 @@ class SealedExportTest
    }
 
 
+   /***************************************************************************
+    ** Verify an export against the stored evidence.
+    **************************************************************************/
    SealedExportVerifier.Report verify(QRecord row) throws Exception
    {
       return (new SealedExportVerifier(config, storage).verify(row, "USER"));
    }
 
 
+   /***************************************************************************
+    ** Collect verifier findings for assertions.
+    **************************************************************************/
    String findings(QRecord row) throws Exception
    {
       return (verify(row).result().getBreaks().toString());
